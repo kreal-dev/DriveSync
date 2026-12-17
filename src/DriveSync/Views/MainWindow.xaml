@@ -1,0 +1,127 @@
+<Window x:Class="DriveSync.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:DriveSync.Controls"
+        xmlns:l="clr-namespace:DriveSync"
+        xmlns:v="clr-namespace:DriveSync.Views"
+        Title="DriveSync" Width="1240" Height="800"
+        WindowStartupLocation="Manual" Background="Transparent"
+        FontFamily="{StaticResource Font.Body}" Foreground="{DynamicResource Brush.Text}"
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="52" GlassFrameThickness="-1" ResizeBorderThickness="6" CornerRadius="0"
+                      UseAeroCaptionButtons="False" NonClientFrameEdges="None" />
+    </WindowChrome.WindowChrome>
+
+    <Grid x:Name="Root" Background="{DynamicResource Brush.Bg}" ClipToBounds="True">
+
+        <!-- ambient background -->
+        <Grid IsHitTestVisible="False" ClipToBounds="True">
+            <Ellipse Width="820" Height="820" Fill="{DynamicResource Brush.Blob1}"
+                     HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-220,-320,0,0">
+                <Ellipse.RenderTransform><TranslateTransform x:Name="Blob1T" /></Ellipse.RenderTransform>
+            </Ellipse>
+            <Ellipse Width="720" Height="720" Fill="{DynamicResource Brush.Blob2}"
+                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-260,-200,0">
+                <Ellipse.RenderTransform><TranslateTransform x:Name="Blob2T" /></Ellipse.RenderTransform>
+            </Ellipse>
+            <Ellipse Width="640" Height="640" Fill="{DynamicResource Brush.Blob3}"
+                     HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,120,-380">
+                <Ellipse.RenderTransform><TranslateTransform x:Name="Blob3T" /></Ellipse.RenderTransform>
+            </Ellipse>
+        </Grid>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="52" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="236" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- title bar -->
+            <Grid Grid.Row="0" Grid.ColumnSpan="2">
+                <StackPanel Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center">
+                    <v:Logo Width="24" Height="24" WindowChrome.IsHitTestVisibleInChrome="True" />
+                    <TextBlock Text="DriveSync" FontFamily="{StaticResource Font.Display}" FontSize="14.5" FontWeight="SemiBold"
+                               Margin="10,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <Button Style="{StaticResource IconButton}" Click="OnToggleTheme" WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="{l:T 'Сменить тему'}" Margin="0,0,10,0" FontSize="15">
+                        <Grid>
+                            <TextBlock Text="&#xE708;" Style="{StaticResource Glyph}" FontSize="15" Visibility="{Binding IsDark, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="&#xE706;" Style="{StaticResource Glyph}" FontSize="15" Visibility="{Binding IsDark, Converter={StaticResource BoolToVisInverse}}" />
+                        </Grid>
+                    </Button>
+                    <Button x:Name="MinButton" Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="OnMinimize" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="{l:T 'Свернуть'}" />
+                    <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="OnMaximize" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="{l:T 'Развернуть'}" />
+                    <Button Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" Click="OnClose" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="{l:T 'Закрыть окно'}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- sidebar -->
+            <Grid Grid.Row="1" Grid.Column="0" Margin="0,4,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid Margin="0,4,0,4" x:Name="NavGrid">
+                        <StackPanel>
+                            <RadioButton x:Name="NavFolders" Style="{StaticResource NavItem}" Tag="&#xE8B7;" Content="{l:T 'Папки'}" Checked="OnNavChecked" />
+                            <RadioButton x:Name="NavLog" Style="{StaticResource NavItem}" Tag="&#xE9D5;" Content="{l:T 'Журнал'}" Checked="OnNavChecked" />
+                            <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Tag="&#xE713;" Content="{l:T 'Настройки'}" Checked="OnNavChecked" />
+                        </StackPanel>
+                        <!-- sliding accent indicator: centred on a row of 32 under a margin of 1 -->
+                        <Border x:Name="NavIndicator" Width="4" Height="22" CornerRadius="2" Background="{DynamicResource Brush.AccentGradient}"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,5,0,0" IsHitTestVisible="False">
+                            <Border.RenderTransform>
+                                <TranslateTransform x:Name="NavIndicatorT" />
+                            </Border.RenderTransform>
+                            <Border.Effect>
+                                <DropShadowEffect Color="{DynamicResource Color.Accent}" BlurRadius="12" ShadowDepth="0" Opacity="0.8" />
+                            </Border.Effect>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- the sync card: what is going on, and the way to start or stop it -->
+                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="16,8,16,20" Padding="16" CornerRadius="16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding StatusGlyph}" Style="{StaticResource Glyph}" FontSize="14" Foreground="{Binding StatusBrush}"
+                                       Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisInverse}}" />
+                            <c:Arc StrokeThickness="2" Stroke="{DynamicResource Brush.Accent}" StartAngle="0" EndAngle="270" Width="14" Height="14" VerticalAlignment="Center"
+                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" c:Spin.IsActive="{Binding IsRunning}"
+                                   Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="{Binding StatusTitle}" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="150" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource Caption}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusDetail}" />
+                        <c:SmoothBar Value="{Binding BarValue}" Height="5" Margin="0,10,0,0" Fill="{DynamicResource Brush.AccentGradient}" Track="{DynamicResource Brush.Track}"
+                                     Duration="300" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding SessionText}" Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding ShowSession, Converter={StaticResource BoolToVis}}" />
+                        <Button Style="{StaticResource PrimaryButton}" Content="{Binding SyncText}" Click="OnSync" IsEnabled="{Binding SyncEnabled}"
+                                Padding="14,9" FontSize="13.5" HorizontalAlignment="Stretch" Margin="0,12,0,0"
+                                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisInverse}}" />
+                        <Button Style="{StaticResource DangerButton}" Content="{l:T 'Остановить'}" Click="OnSync"
+                                Padding="14,9" FontSize="13.5" HorizontalAlignment="Stretch" Margin="0,12,0,0"
+                                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- pages -->
+            <Grid Grid.Row="1" Grid.Column="1" Margin="0,4,0,0">
+                <c:PageHost x:Name="Pages" />
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

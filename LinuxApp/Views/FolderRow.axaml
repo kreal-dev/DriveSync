@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:DriveSync.Linux.Controls"
+             xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="DriveSync.Linux.Views.FolderRow">
+    <!-- One folder: tick, icon, name and "from → to", "newer on drive", the status pill, sync this folder, remove (added by hand only) -->
+    <Border Classes="card" Padding="16,12" CornerRadius="16" Opacity="{Binding RowOpacity}">
+        <Grid RowDefinitions="Auto,Auto">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+                <CheckBox Classes="check" IsChecked="{Binding Enabled, Mode=TwoWay}" Margin="0,0,2,0" />
+                <Border Grid.Column="1" Classes="tile" Background="{DynamicResource Brush.AccentSoft}">
+                    <mi:MaterialIcon Kind="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Width="20" Height="20"
+                                     Foreground="{DynamicResource Brush.Accent}" />
+                </Border>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
+                    <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding PathLine}" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PathLine}" />
+                </StackPanel>
+                <Button x:Name="PullButton" Grid.Column="3" Classes="ghost small" VerticalAlignment="Center"
+                        IsVisible="{Binding PullVisible}" IsEnabled="{Binding PullEnabled}" ToolTip.Tip="{Binding PullTip}" Click="OnPullClick">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <mi:MaterialIcon Kind="ArrowCollapseDown" Width="13" Height="13" />
+                        <TextBlock Text="{Binding PullText}" FontSize="11.5" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Border Grid.Column="4" Classes="pill accent" IsVisible="{Binding MirrorVisible}" ToolTip.Tip="{Binding MirrorTip}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <mi:MaterialIcon Kind="SwapHorizontal" />
+                        <TextBlock Text="{Binding MirrorText}" />
+                    </StackPanel>
+                </Border>
+                <Border x:Name="Pill" Grid.Column="5" Classes="pill" PointerPressed="OnPillPressed" ToolTip.Tip="{Binding PillTip}"
+                        Classes.accent="{Binding IsAccent}" Classes.success="{Binding IsSuccess}" Classes.warning="{Binding IsWarning}"
+                        Classes.danger="{Binding IsDanger}" Classes.clickable="{Binding PillClickable}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <mi:MaterialIcon Kind="{Binding PillIcon, Converter={x:Static c:IconConverter.Instance}}" />
+                        <TextBlock Text="{Binding PillText}" />
+                    </StackPanel>
+                </Border>
+                <Button x:Name="SettingsButton" Grid.Column="6" Classes="icon" ToolTip.Tip="{Binding SettingsTip}" Click="OnSettingsClick">
+                    <mi:MaterialIcon Kind="TuneVariant" Width="16" Height="16" />
+                </Button>
+                <Button Grid.Column="7" Classes="icon" IsVisible="{Binding SyncVisible}" IsEnabled="{Binding SyncEnabled}"
+                        ToolTip.Tip="{Binding SyncTip}" Click="OnSyncClick">
+                    <mi:MaterialIcon Kind="Sync" Width="16" Height="16" />
+                </Button>
+                <Button Grid.Column="8" Classes="icon" IsVisible="{Binding RemoveVisible}" ToolTip.Tip="{Binding RemoveTip}" Click="OnRemoveClick">
+                    <mi:MaterialIcon Kind="Close" Width="14" Height="14" />
+                </Button>
+            </Grid>
+            <c:SmoothBar Grid.Row="1" Height="4" Margin="0,10,0,0" Duration="300" IsVisible="{Binding BarVisible}" Value="{Binding Progress}"
+                         Fill="{DynamicResource Brush.AccentGradient}" Track="{DynamicResource Brush.Track}" />
+        </Grid>
+    </Border>
+</UserControl>

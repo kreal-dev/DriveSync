@@ -1,0 +1,8 @@
+{
+ "DriveSync работает в фоне со значком в строке меню": "DriveSync keeps working in the background, with an icon in the tray",
+ "Показать в Finder": "Show in File Manager",
+ "Открыть диск в Finder": "Show Drive in File Manager",
+ "Нажмите «Выбрать диск…» и выберите папку на внешнем диске": "Click “Choose Drive…” and choose a folder on the external drive: usually inside /media or /run/media",
+ "Как у JuiceDownloader": "Same as JuiceDownloader",
+ "Добавить в список папку с компьютера (⌘O)": "Add a folder from this computer to the list"
+}

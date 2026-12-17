@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:DriveSync.Linux.Controls"
+             xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="DriveSync.Linux.Views.SettingsView">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="32,6,32,28" MaxWidth="960" HorizontalAlignment="Stretch">
+            <TextBlock Text="{c:Str Настройки}" Classes="h1" />
+
+            <Border Classes="card" Margin="0,20,0,0" Padding="24,18,24,10">
+                <StackPanel>
+                    <TextBlock Text="{c:Str Диск}" Classes="h2" Margin="0,0,0,4" />
+                    <c:SettingRow Glyph="Harddisk" Title="{c:Str 'Куда копировать'}"
+                                  Description="{c:Str 'Папка на внешнем диске; внутри — папки с теми же именами, если у папки не выбрано своё место'}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="{Binding Destination}" Classes="caption" VerticalAlignment="Center" MaxWidth="260"
+                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Destination}" />
+                            <Button Classes="ghost small" Click="OnChangeDrive">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="{c:Str 'Сменить диск'}" VerticalAlignment="Center" />
+                                    <mi:MaterialIcon Kind="ChevronDown" Width="14" Height="14" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </c:SettingRow>
+                    <c:SettingRow Glyph="FolderCogOutline" Title="{c:Str 'Откуда предлагать папки'}" BorderThickness="0"
+                                  Description="{c:Str 'Её подпапки появляются в списке «Что копировать»; отмеченные остаются при смене'}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="{Binding SourceRoot}" Classes="caption" VerticalAlignment="Center" MaxWidth="260"
+                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SourceRoot}" />
+                            <Button Classes="ghost small" Content="{c:Str 'Домашняя папка'}" IsVisible="{Binding SourceIsCustom}" Click="OnSourceHome"
+                                    ToolTip.Tip="{c:Str 'Снова предлагать папки из домашней папки'}" />
+                            <Button Classes="ghost small" Content="{c:Str 'Изменить…'}" Click="OnChangeSource" />
+                        </StackPanel>
+                    </c:SettingRow>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card" Margin="0,16,0,0" Padding="24,18,24,10">
+                <StackPanel>
+                    <TextBlock Text="{c:Str Синхронизация}" Classes="h2" Margin="0,0,0,4" />
+                    <c:SettingRow Glyph="FlashOutline" Title="{c:Str 'Синхронизировать автоматически'}"
+                                  Description="{c:Str 'Изменили файл — через несколько секунд копия на месте; подключили диск — догоняет всё'}">
+                        <CheckBox Classes="toggle" IsChecked="{Binding AutoSync, Mode=TwoWay}" />
+                    </c:SettingRow>
+                    <c:SettingRow Glyph="Power" Title="{c:Str 'Запускать при входе'}" Description="{c:Str 'DriveSync работает в фоне со значком в строке меню'}">
+                        <CheckBox Classes="toggle" IsChecked="{Binding LaunchAtLogin, Mode=TwoWay}" />
+                    </c:SettingRow>
+                    <c:SettingRow Glyph="CancelOutline" Title="{c:Str 'Не копировать'}" Description="{c:Str 'Имена через запятую; *.nosync — по окончанию'}" BorderThickness="0">
+                        <TextBox x:Name="Excluded" Classes="search" Width="300" Padding="12,8" FontSize="13" Text="{Binding Excluded, Mode=OneWay}"
+                                 LostFocus="OnExcludedLeft" KeyDown="OnExcludedKey" />
+                    </c:SettingRow>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card" Margin="0,16,0,0" Padding="24,18,24,10">
+                <StackPanel>
+                    <TextBlock Text="{c:Str 'Настройки DriveSync'}" Classes="h2" Margin="0,0,0,4" />
+                    <c:SettingRow Glyph="FileCogOutline" Title="{c:Str 'Файл настроек'}" BorderThickness="0"
+                                  Description="{c:Str 'Диск, папки, их места и режимы, исключения. Экспорт — в файл; импорт заменяет текущие, например с другого компьютера'}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Classes="ghost small" Click="OnExport">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <mi:MaterialIcon Kind="Export" Width="14" Height="14" />
+                                    <TextBlock Text="{c:Str 'Экспорт…'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ghost small" Click="OnImport">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <mi:MaterialIcon Kind="Import" Width="14" Height="14" />
+                                    <TextBlock Text="{c:Str 'Импорт…'}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="ghost small" Content="{c:Str 'Показать файл'}" Click="OnReveal"
+                                    ToolTip.Tip="{c:Str 'Показать файл настроек в Finder'}" />
+                        </StackPanel>
+                    </c:SettingRow>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card" Margin="0,16,0,0" Padding="24,18,24,10">
+                <StackPanel>
+                    <TextBlock Text="{c:Str Вид}" Classes="h2" Margin="0,0,0,4" />
+                    <c:SettingRow Glyph="ThemeLightDark" Title="{c:Str Тема}" Description="{c:Str 'Как у JuiceDownloader'}" BorderThickness="0">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Classes="chip" Classes.active="{Binding IsThemeDark}" Content="{c:Str Тёмная}" Command="{Binding SetThemeCommand}" CommandParameter="dark" />
+                            <Button Classes="chip" Classes.active="{Binding IsThemeLight}" Content="{c:Str Светлая}" Command="{Binding SetThemeCommand}" CommandParameter="light" />
+                            <Button Classes="chip" Classes.active="{Binding IsThemeSystem}" Content="{c:Str 'Как в системе'}" Command="{Binding SetThemeCommand}" CommandParameter="system" Margin="0" />
+                        </StackPanel>
+                    </c:SettingRow>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

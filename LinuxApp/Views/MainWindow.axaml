@@ -1,0 +1,133 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:DriveSync.Linux.Controls"
+        xmlns:v="clr-namespace:DriveSync.Linux.Views"
+        xmlns:vm="clr-namespace:DriveSync.Linux.ViewModels"
+        xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        x:Class="DriveSync.Linux.Views.MainWindow"
+        Title="DriveSync" Width="1240" Height="820" MinWidth="900" MinHeight="560"
+        Icon="avares://DriveSync/Assets/icon.png"
+        Background="{DynamicResource Brush.Bg}" Foreground="{DynamicResource Brush.Text}"
+        FontFamily="{StaticResource Font.Body}">
+
+    <!-- Linux keeps the desktop's own title bar; the app's header sits below it (as in JuiceDownloader). -->
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+D1" Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:AppPage.Folders}" />
+        <KeyBinding Gesture="Ctrl+D2" Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:AppPage.Log}" />
+        <KeyBinding Gesture="Ctrl+D3" Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:AppPage.Settings}" />
+        <KeyBinding Gesture="Ctrl+R" Command="{Binding ToggleSyncCommand}" />
+    </Window.KeyBindings>
+
+    <Window.Styles>
+        <Style Selector="mi|MaterialIcon.ok"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}" /></Style>
+        <Style Selector="mi|MaterialIcon.warn"><Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" /></Style>
+        <Style Selector="Button.nav mi|MaterialIcon">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+        </Style>
+        <Style Selector="Button.nav StackPanel">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Spacing" Value="14" />
+        </Style>
+        <Style Selector="Button.nav TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="13.5" />
+        </Style>
+    </Window.Styles>
+
+    <Grid x:Name="Root" ClipToBounds="True" Classes="motion">
+
+        <!-- ambient background -->
+        <Grid IsHitTestVisible="False" ClipToBounds="True">
+            <Ellipse Classes="blob1" Width="820" Height="820" Fill="{DynamicResource Brush.Blob1}"
+                     HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-220,-320,0,0" />
+            <Ellipse Classes="blob2" Width="720" Height="720" Fill="{DynamicResource Brush.Blob2}"
+                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-260,-200,0" />
+            <Ellipse Classes="blob3" Width="640" Height="640" Fill="{DynamicResource Brush.Blob3}"
+                     HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,120,-380" />
+        </Grid>
+
+        <Grid RowDefinitions="60,*" ColumnDefinitions="236,*">
+
+            <!-- header -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="22,0,0,0" VerticalAlignment="Center" Spacing="10">
+                <Image Source="avares://DriveSync/Assets/logo.png" Width="26" Height="26" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                <TextBlock Text="DriveSync" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Margin="0,0,22,0" Spacing="10">
+                <Button Classes="icon" Command="{Binding ToggleThemeCommand}" ToolTip.Tip="{c:Str Тема}">
+                    <Panel>
+                        <mi:MaterialIcon Kind="WeatherNight" Width="18" Height="18" IsVisible="{Binding IsDarkNow}" />
+                        <mi:MaterialIcon Kind="WhiteBalanceSunny" Width="18" Height="18" IsVisible="{Binding !IsDarkNow}" />
+                    </Panel>
+                </Button>
+            </StackPanel>
+
+            <!-- sidebar -->
+            <Grid Grid.Row="1" Grid.Column="0" RowDefinitions="*,Auto">
+                <Panel Margin="0,6,0,0" VerticalAlignment="Top">
+                    <StackPanel>
+                        <StackPanel.Styles>
+                            <Style Selector="Button.nav">
+                                <Setter Property="Margin" Value="12,0,12,4" />
+                                <Setter Property="Command" Value="{Binding NavigateCommand}" />
+                            </Style>
+                        </StackPanel.Styles>
+                        <Button Classes="nav" Classes.active="{Binding IsFoldersPage}" CommandParameter="{x:Static vm:AppPage.Folders}">
+                            <StackPanel><mi:MaterialIcon Kind="FolderMultipleOutline" /><TextBlock Text="{c:Str Папки}" /></StackPanel>
+                        </Button>
+                        <Button Classes="nav" Classes.active="{Binding IsLogPage}" CommandParameter="{x:Static vm:AppPage.Log}">
+                            <StackPanel><mi:MaterialIcon Kind="TextBoxOutline" /><TextBlock Text="{c:Str Журнал}" /></StackPanel>
+                        </Button>
+                        <Button Classes="nav" Classes.active="{Binding IsSettingsPage}" CommandParameter="{x:Static vm:AppPage.Settings}">
+                            <StackPanel><mi:MaterialIcon Kind="CogOutline" /><TextBlock Text="{c:Str Настройки}" /></StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <!-- sliding accent indicator: one 36 px row per page -->
+                    <Border Width="4" Height="22" CornerRadius="2" Background="{DynamicResource Brush.AccentGradient}"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,5,0,0" IsHitTestVisible="False"
+                            BoxShadow="0 0 12 0 #CC7C6CFF" RenderTransform="{Binding NavOffset}">
+                        <Border.Transitions>
+                            <Transitions>
+                                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.35" Easing="BackEaseOut" />
+                            </Transitions>
+                        </Border.Transitions>
+                    </Border>
+                </Panel>
+
+                <!-- sync -->
+                <Border Grid.Row="1" Classes="card" Margin="16,8,16,20" Padding="16,14" CornerRadius="16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Panel Width="16" Height="16">
+                                <mi:MaterialIcon Kind="{Binding StatusIcon, Converter={x:Static c:IconConverter.Instance}}" Width="16" Height="16"
+                                                 IsVisible="{Binding NotRunning}" Classes.warn="{Binding StatusWarn}" Classes.ok="{Binding StatusOk}" />
+                                <c:RingArc StrokeThickness="2" Stroke="{DynamicResource Brush.Accent}" IsSpinning="{Binding Running}" IsVisible="{Binding Running}" />
+                            </Panel>
+                            <TextBlock Text="{Binding StatusTitle}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding StatusDetail}" Classes="caption" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
+                        <c:SmoothBar Height="5" Margin="0,10,0,0" IsVisible="{Binding Running}" Value="{Binding Progress}" Duration="300"
+                                     Fill="{DynamicResource Brush.AccentGradient}" Track="{DynamicResource Brush.Track}" />
+                        <TextBlock Text="{Binding SessionText}" Classes="caption" Margin="0,8,0,0" TextWrapping="Wrap" IsVisible="{Binding HasSession}" />
+                        <Button Classes.primary="{Binding NotRunning}" Classes.danger="{Binding Running}" Padding="14,10" FontSize="14" Margin="0,10,0,0"
+                                Command="{Binding ToggleSyncCommand}" IsEnabled="{Binding SyncEnabled}">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                <mi:MaterialIcon Kind="{Binding SyncButtonIcon, Converter={x:Static c:IconConverter.Instance}}" Width="16" Height="16" />
+                                <TextBlock Text="{Binding SyncButtonText}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- pages -->
+            <Panel Grid.Row="1" Grid.Column="1">
+                <v:FoldersView Classes="page" IsVisible="{Binding IsFoldersPage}" />
+                <v:LogView Classes="page" IsVisible="{Binding IsLogPage}" />
+                <v:SettingsView Classes="page" IsVisible="{Binding IsSettingsPage}" />
+            </Panel>
+        </Grid>
+    </Grid>
+</Window>

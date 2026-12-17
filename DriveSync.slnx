@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DriveSync.Core/DriveSync.Core.csproj" />
+    <Project Path="src/DriveSync/DriveSync.csproj" />
+  </Folder>
+  <Folder Name="/LinuxApp/">
+    <Project Path="LinuxApp/DriveSync.Linux.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DriveSync.Core.Tests/DriveSync.Core.Tests.csproj" />
+  </Folder>
+</Solution>

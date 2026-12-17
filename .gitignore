@@ -1,0 +1,10 @@
+.DS_Store
+build/
+dist/
+# local working notes, not part of the app
+CLAUDE.md
+SKILLS.md
+.claude/
+docs/BRIEF.md
+bin/
+obj/

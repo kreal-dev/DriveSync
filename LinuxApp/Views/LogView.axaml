@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:DriveSync.Linux.Controls"
+             xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="DriveSync.Linux.Views.LogView">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="32,6,32,28" MaxWidth="960" HorizontalAlignment="Stretch">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{c:Str Журнал}" Classes="h1" />
+                <Button Grid.Column="1" Classes="ghost small" Command="{Binding ClearLogCommand}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <mi:MaterialIcon Kind="DeleteOutline" Width="14" Height="14" />
+                        <TextBlock Text="{c:Str 'Очистить журнал'}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+            <Border Classes="card" Padding="20,10" Margin="0,20,0,0">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding LogLines}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource Brush.Divider}" BorderThickness="0,0,0,1" Padding="0,9">
+                                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12">
+                                        <mi:MaterialIcon Kind="{Binding Icon, Converter={x:Static c:IconConverter.Instance}}" Width="16" Height="16" VerticalAlignment="Top" Margin="0,1,0,0"
+                                                         Classes.err="{Binding IsError}" Classes.ok="{Binding IsSuccess}" Classes.info="{Binding IsInfo}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Time}" Classes="caption" VerticalAlignment="Top" Margin="0,1,0,0" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{c:Str 'Пока пусто: здесь появится, что скопировано и что не получилось.'}" Classes="muted" Margin="0,8"
+                               TextWrapping="Wrap" IsVisible="{Binding LogEmpty}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+    <UserControl.Styles>
+        <Style Selector="mi|MaterialIcon.err"><Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" /></Style>
+        <Style Selector="mi|MaterialIcon.ok"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}" /></Style>
+        <Style Selector="mi|MaterialIcon.info"><Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" /></Style>
+    </UserControl.Styles>
+</UserControl>

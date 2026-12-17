@@ -1,0 +1,20 @@
+{
+ "DriveSync работает в фоне со значком в строке меню": "DriveSync keeps working in the background, with an icon in the tray",
+ "Показать в Finder": "Show in File Explorer",
+ "Открыть диск в Finder": "Show Drive in File Explorer",
+ "Сменить тему": "Switch theme",
+ "Развернуть": "Maximize",
+ "Выйти": "Quit",
+ "Отметить папку": "Tick this folder",
+ "Закрыть": "Close",
+ "Выбрать папку": "Choose a folder",
+ "Добавить в список папку с компьютера (⌘O)": "Add a folder from this computer to the list (Ctrl+O)",
+ "%@ · %@. «Новый» — такого файла на %@ нет; «новее» — на %@ старая версия, она уйдёт в корзину.": "%@ files · %@. “New”: %@ has no such file. “Newer”: %@ has an older version, which goes to the Recycle Bin.",
+ "«Как на %@»: в корзину на %@ уйдёт файлов: %@. «Как на %@»: в корзину на %@ уйдёт файлов: %@. Из корзины можно вернуть нужное.": "“Like %@”: files moved to the Recycle Bin on %@: %@. “Like %@”: files moved to the Recycle Bin on %@: %@. Anything can be put back from the Recycle Bin.",
+ "В корзину на %@ уйдут версии, которые заменятся: %@.": "Going to the Recycle Bin on %@: %@ versions that will be replaced.",
+ "В корзину на %@ уйдёт лишнее: %@ (%@).": "Going to the Recycle Bin on %@: %@ extras (%@).",
+ "В корзину на %@ уйдёт: лишнего — %@ (%@), версий, которые заменятся, — %@.": "Going to the Recycle Bin on %@: %@ extras (%@) and %@ versions that will be replaced.",
+ "Зеркало %@ → %@: работаете в папке на %@, а на %@ она становится такой же — новое и изменённое копируется, удалённое уходит в корзину на %@. С %@ на %@ ничего не копируется.": "Mirror %@ → %@: you work in the folder on %@, and on %@ it becomes the same — new and changed files are copied, deleted ones go to the Recycle Bin on %@. Nothing is copied from %@ to %@.",
+ "Смотрю, что уйдёт в корзину на %@…": "Checking what would go to the Recycle Bin on %@…",
+ "Подключите диск: сначала посмотрю, что уйдёт в корзину на %@.": "Connect the drive: first I check what would go to the Recycle Bin on %@."
+}

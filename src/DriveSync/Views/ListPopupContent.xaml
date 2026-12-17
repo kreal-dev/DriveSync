@@ -1,0 +1,80 @@
+<UserControl x:Class="DriveSync.Views.ListPopupContent"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="{StaticResource Font.Body}" Foreground="{DynamicResource Brush.Text}">
+    <!-- the list of files newer on the drive, or of what was not copied: opens on a click, closes on Escape or a click outside -->
+    <Border Background="{DynamicResource Brush.Popup}" BorderBrush="{DynamicResource Brush.CardBorder}" BorderThickness="1" CornerRadius="16"
+            Padding="18,16,18,14" Width="520" Margin="14">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.35" Color="Black" />
+        </Border.Effect>
+        <StackPanel>
+            <TextBlock Text="{Binding Heading}" FontFamily="{StaticResource Font.Display}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding Note}" Style="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Visibility="{Binding HasNote, Converter={StaticResource BoolToVis}}" />
+            <ScrollViewer MaxHeight="340" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <!-- group header -->
+                                <Grid Margin="0,10,0,4" Visibility="{Binding IsHeader, Converter={StaticResource BoolToVis}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Text}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Detail}" Style="{StaticResource Muted}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <Button Grid.Column="2" Style="{StaticResource GhostButton}" Content="{Binding ButtonText}" Padding="10,5" FontSize="12" Click="OnRowButton"
+                                            Visibility="{Binding HasButton, Converter={StaticResource BoolToVis}}" />
+                                </Grid>
+                                <!-- a file, or a line of text -->
+                                <Grid Margin="2,5" Visibility="{Binding IsFile, Converter={StaticResource BoolToVis}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource Glyph}" FontSize="12" Foreground="{Binding GlyphBrush}" Width="16" Margin="0,0,8,0" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12.5" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text}" VerticalAlignment="Center" />
+                                    <Border Grid.Column="2" Style="{StaticResource Pill}" Background="{Binding TagBg}" Margin="8,0,0,0"
+                                            Visibility="{Binding HasTag, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding Tag}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding TagFg}" />
+                                    </Border>
+                                    <TextBlock Grid.Column="3" Text="{Binding Value}" FontFamily="{StaticResource Font.Mono}" FontSize="12" Foreground="{DynamicResource Brush.TextMuted}"
+                                               MinWidth="64" TextAlignment="Right" Margin="8,0,0,0" VerticalAlignment="Center"
+                                               Visibility="{Binding HasValue, Converter={StaticResource BoolToVis}}" />
+                                </Grid>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Buttons}" Margin="0,12,0,0">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Content="{Binding Text}" IsEnabled="{Binding Enabled}" Click="OnButton" Padding="12,7" FontSize="12.5" Margin="8,0,0,0">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Primary}" Value="True">
+                                            <Setter Property="Template" Value="{StaticResource GradientButtonTemplate}" />
+                                            <Setter Property="Background" Value="{DynamicResource Brush.AccentGradient}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Border>
+</UserControl>

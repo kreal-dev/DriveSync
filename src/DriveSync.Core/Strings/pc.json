@@ -1,0 +1,98 @@
+{
+ "%@: забираю с диска на мак": [
+  "%@: забираю с диска на компьютер",
+  "%@: taking from the drive onto this computer"
+ ],
+ "%@: на мак забрано %lld (%@)": [
+  "%@: на компьютер забрано %lld (%@)",
+  "%@: %lld files taken onto this computer (%@)"
+ ],
+ "%@: пропущено %lld файлов iCloud, не скачанных на мак": [
+  "%@: пропущено %lld облачных файлов, не скачанных на компьютер",
+  "%@: skipped %lld cloud files that are not downloaded to this computer"
+ ],
+ "%@: на диске есть новее, чем на маке — %lld (%@)": [
+  "%@: на диске есть новее, чем на компьютере — %lld (%@)",
+  "%@: the drive has %lld files newer than this computer (%@)"
+ ],
+ "Нет на маке": [
+  "Нет на компьютере",
+  "Not on this computer"
+ ],
+ "На мак: %@": [
+  "На компьютер: %@",
+  "To this computer: %@"
+ ],
+ "Забрать на мак: %@": [
+  "Забрать на компьютер: %@",
+  "Take %@ onto This Computer"
+ ],
+ "Забрать всё на мак": [
+  "Забрать всё на компьютер",
+  "Take All onto This Computer"
+ ],
+ "Показать файлы, которые на диске новее, и забрать их на мак": [
+  "Показать файлы, которые на диске новее, и забрать их на компьютер",
+  "Show the files that are newer on the drive, and take them onto this computer"
+ ],
+ "На диске есть файлы, которых нет на маке или они там новее: %@. Сами на мак они не копируются.": [
+  "На диске есть файлы, которых нет на компьютере или они там новее: %@. Сами на компьютер они не копируются.",
+  "The drive has files this computer lacks or has older: %@. They are never copied back on their own."
+ ],
+ "Отмеченные папки копируются с этого Мака на диск: новые и изменённые файлы. На диске ничего не удаляется, кроме папок в режиме «Зеркало».": [
+  "Отмеченные папки копируются с этого компьютера на диск: новые и изменённые файлы. На диске ничего не удаляется, кроме папок в режиме «Зеркало».",
+  "Ticked folders are copied from this computer to the drive: new and changed files. Nothing is deleted on the drive, except in folders set to Mirror."
+ ],
+ "Изменили файл на маке — через несколько секунд он на диске; подключили диск — догоняет всё": [
+  "Изменили файл на компьютере — через несколько секунд он на диске; подключили диск — догоняет всё",
+  "Change a file on this computer and it is on the drive seconds later; connect the drive and everything catches up"
+ ],
+ "Папка на маке, которую копировать на диск": [
+  "Папка на компьютере, которую копировать на диск",
+  "A folder on this computer to copy to the drive"
+ ],
+ "Показать файл настроек в Finder": [
+  "Показать файл настроек в папке",
+  "Show the settings file in its folder"
+ ],
+ "Любая папка с компьютера, например из Library/Application Support": [
+  "Любая папка с компьютера, например из AppData",
+  "Any folder on this computer, e.g. from AppData"
+ ],
+ "%@: диск теперь точная копия мака — скопировано %lld, в корзину %lld": [
+  "%@: диск теперь точная копия компьютера — скопировано %lld, в корзину %lld",
+  "%@: the drive is now an exact copy of this computer — %lld copied, %lld moved to the Trash"
+ ],
+ "%@: мак теперь точная копия диска — скопировано %lld, в корзину %lld": [
+  "%@: компьютер теперь точная копия диска — скопировано %lld, в корзину %lld",
+  "%@: this computer is now an exact copy of the drive — %lld copied, %lld moved to the Trash"
+ ],
+ "«Как на этом маке»: диск станет точной копией, в корзину диска уйдёт файлов: %@. «Как на диске»: мак станет точной копией, в корзину мака уйдёт файлов: %@. Из корзины можно вернуть нужное.": [
+  "«Как на этом компьютере»: диск станет точной копией, в корзину диска уйдёт файлов: %@. «Как на диске»: компьютер станет точной копией, в корзину компьютера уйдёт файлов: %@. Из корзины можно вернуть нужное.",
+  "“Like This Computer”: the drive becomes an exact copy; files moved to the drive's Trash: %@. “Like the Drive”: this computer becomes an exact copy; files moved to its Trash: %@. Anything can be put back from the Trash."
+ ],
+ "Как на этом маке": [
+  "Как на этом компьютере",
+  "Like This Computer"
+ ],
+ "Только на маке": [
+  "Только на компьютере",
+  "Only on this computer"
+ ],
+ "Только на маке: %@": [
+  "Только на компьютере: %@",
+  "Only on this computer: %@"
+ ],
+ "новее на маке": [
+  "новее на компьютере",
+  "newer on computer"
+ ],
+ "мак %@ · диск %@": [
+  "компьютер %@ · диск %@",
+  "computer %@ · drive %@"
+ ],
+ "Зеркало, всегда с этого компьютера на диск: что бы вы ни делали в папке, на диске она станет такой же — новое и изменённое копируется, удалённое уходит с диска в его корзину. С диска сюда ничего не копируется.": [
+  "Зеркало, всегда с этого компьютера на диск: что бы вы ни делали в папке, на диске она станет такой же — новое и изменённое копируется, удалённое уходит с диска в его корзину. С диска сюда ничего не копируется.",
+  "Mirror, always from this computer to the drive: whatever you do in the folder, the drive's copy becomes the same — new and changed files are copied, deleted ones go from the drive to its Trash. Nothing is copied back from the drive."
+ ]
+}

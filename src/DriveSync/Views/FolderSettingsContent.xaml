@@ -1,0 +1,75 @@
+<UserControl x:Class="DriveSync.Views.FolderSettingsContent"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:DriveSync.Controls"
+             xmlns:l="clr-namespace:DriveSync"
+             FontFamily="{StaticResource Font.Body}" Foreground="{DynamicResource Brush.Text}">
+    <!-- Folder Settings: opens from the gear in a folder's row, closes on Escape or a click outside -->
+    <Border Background="{DynamicResource Brush.Popup}" BorderBrush="{DynamicResource Brush.CardBorder}" BorderThickness="1" CornerRadius="16"
+            Padding="20,18,20,16" Width="500" Margin="14">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.35" Color="Black" />
+        </Border.Effect>
+        <StackPanel>
+            <TextBlock Text="{Binding Heading}" FontFamily="{StaticResource Font.Display}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+
+            <!-- where -->
+            <TextBlock Text="{Binding WhereLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,16,0,6" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Background="{DynamicResource Brush.Input}" BorderBrush="{DynamicResource Brush.InputBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                    <TextBlock Text="{Binding DestinationText}" FontSize="12.5" TextTrimming="CharacterEllipsis" ToolTip="{Binding DestinationText}" />
+                </Border>
+                <Button Grid.Column="1" Style="{StaticResource GhostButton}" Content="{l:T 'Изменить…'}" Padding="12,8" FontSize="12.5" Margin="8,0,0,0" Click="OnChange" />
+                <Button Grid.Column="2" Style="{StaticResource GhostButton}" Content="{l:T 'По умолчанию'}" Padding="12,8" FontSize="12.5" Margin="8,0,0,0" Click="OnDefault"
+                        IsEnabled="{Binding CanUseDefault}" ToolTip="{l:T 'Копировать в корень диска, в папку с тем же именем'}" />
+            </Grid>
+            <TextBlock Text="{Binding WhereNote}" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+            <TextBlock Text="{l:T 'Место папки хранится относительно диска, чтобы оно переезжало вместе с ним на другой диск.'}" Style="{StaticResource Caption}"
+                       TextWrapping="Wrap" Margin="0,4,0,0" />
+
+            <!-- mode -->
+            <TextBlock Text="{l:T 'Режим'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,16,0,6" />
+            <StackPanel Orientation="Vertical">
+                <RadioButton Style="{StaticResource Chip}" Content="{Binding AddText}" IsChecked="{Binding AddChecked, Mode=TwoWay}" HorizontalAlignment="Left" Margin="0,0,0,6" />
+                <RadioButton Style="{StaticResource Chip}" Content="{Binding MirrorText}" ToolTip="{Binding MirrorTip}" IsChecked="{Binding MirrorChecked, Mode=TwoWay}"
+                             HorizontalAlignment="Left" Margin="0,0,0,6" />
+                <RadioButton Style="{StaticResource Chip}" Content="{Binding MirrorBackText}" ToolTip="{Binding MirrorBackTip}" IsChecked="{Binding MirrorBackChecked, Mode=TwoWay}"
+                             HorizontalAlignment="Left" Margin="0" />
+            </StackPanel>
+            <TextBlock Text="{Binding ModeNote}" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+
+            <!-- the count before a mirror is turned on -->
+            <Border Visibility="{Binding ConfirmVisible, Converter={StaticResource BoolToVis}}" Background="{DynamicResource Brush.WarningSoft}" CornerRadius="12"
+                    Padding="14,12" Margin="0,12,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding Busy, Converter={StaticResource BoolToVis}}" Margin="0,0,0,6">
+                        <TextBlock Text="&#xE895;" Style="{StaticResource Glyph}" FontSize="13" Foreground="{DynamicResource Brush.Warning}" c:Spin.IsActive="{Binding Busy}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding ConfirmText}" FontSize="12.5" FontWeight="Medium" Foreground="{DynamicResource Brush.Warning}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding ConfirmList}" FontFamily="{StaticResource Font.Mono}" FontSize="11.5" Foreground="{DynamicResource Brush.Text}"
+                               TextTrimming="CharacterEllipsis" Margin="0,8,0,0" Visibility="{Binding HasConfirmList, Converter={StaticResource BoolToVis}}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                        <Button Style="{StaticResource GhostButton}" Content="{l:T 'Отмена'}" Padding="12,7" FontSize="12.5" Click="OnCancelMirror" />
+                        <Button Style="{StaticResource PrimaryButton}" Content="{l:T 'Включить зеркало'}" Padding="14,7" FontSize="12.5" Margin="8,0,0,0"
+                                IsEnabled="{Binding CanEnable}" Click="OnEnableMirror" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- compare -->
+            <Border Height="1" Background="{DynamicResource Brush.Divider}" Margin="0,16,0,12" />
+            <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Padding="12,8" FontSize="12.5" Click="OnCompare"
+                    ToolTip="{Binding CompareTip}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE8F1;" Style="{StaticResource Glyph}" FontSize="12" />
+                    <TextBlock Text="{l:T 'Сравнить с диском…'}" Margin="8,0,0,0" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+    </Border>
+</UserControl>

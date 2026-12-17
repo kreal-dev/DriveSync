@@ -1,0 +1,156 @@
+# Every push to main: the macOS, Windows and Linux apps are built and tested, and their packages are published as the
+# GitHub release v<Version> (the <Version> in Directory.Build.props, shared by all three; the macOS Info.plist matches
+# it). While the version stays the same, each push replaces that release's files and moves its tag to the new commit;
+# a new version number makes a new release. Pull requests are built and tested only.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test and build (universal)
+        env:
+          INSTALL_DIR: ${{ runner.temp }}/Applications
+          NO_OPEN: 1
+        run: ./build.sh --test --dmg --no-open
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DriveSync-macOS
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 3
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test and build (one self-contained exe)
+        shell: pwsh
+        env:
+          INSTALL_DIR: ${{ runner.temp }}\DriveSync
+          NO_OPEN: 1
+        run: |
+          ./build.ps1 -Test -Exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Screenshots on demo data (proves the window opens and syncs)
+        shell: pwsh
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP "demo"
+          New-Item -ItemType Directory -Force "$d\home\Documents\Projects", "$d\home\Downloads", "$d\home\Music", "$d\home\Pictures\2026", "$d\drive\Pictures\2025", "$d\drive\Pictures\2026", "$d\drive\Downloads" | Out-Null
+          foreach ($f in "Documents\notes.txt", "Documents\Projects\plan.md", "Downloads\report.xlsx", "Music\track01.flac", "Pictures\2026\IMG_0001.heic") { Set-Content "$d\home\$f" ("x" * 4096) }
+          foreach ($f in "IMG_0901.heic", "IMG_0902.heic") { Set-Content "$d\drive\Pictures\2025\$f" ("y" * 8192) }
+          Set-Content "$d\drive\Downloads\report.xlsx" ("x" * 4096)  # Downloads is mirrored from the drive: the drive is the original
+          Set-Content "$d\drive\Pictures\2026\IMG_0001.heic" ("z" * 100)  # a file that differs on the drive: the comparison has something to show
+          $folders = "Documents", "Downloads", "Music", "Pictures" | ForEach-Object { $r = @{ path = "$d\home\$_"; enabled = $true; mirror = ($_ -in "Music", "Downloads") }; if ($_ -eq "Downloads") { $r.mirrorFrom = "drive" }; $r }
+          @{ destinationRoot = "$d\drive"; autoSync = $true; theme = "dark"; excluded = @(); folders = $folders } | ConvertTo-Json -Depth 4 | Set-Content "$d\settings.json"
+          $env:DRIVESYNC_SETTINGS = "$d\settings.json"; $env:DRIVESYNC_HOME = "$d\home"; $env:DRIVESYNC_LANG = "en"
+          $exe = (Get-ChildItem dist\*.exe | Select-Object -First 1).FullName
+          $p = Start-Process $exe -ArgumentList "--capture", "$d\shots" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "capture timed out" }
+          if (-not (Test-Path "$d\shots\folders.png")) { throw "no screenshot: the window did not open" }
+          foreach ($mode in "folder-settings", "compare") {
+            $of = if ($mode -eq "folder-settings") { "Downloads" } else { "Pictures" }  # settings of the folder mirrored from the drive: all three modes, the third chosen
+            $p = Start-Process $exe -ArgumentList "--capture", "$d\shots", "--$mode", $of -PassThru
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "$mode capture timed out" }
+            if (-not (Test-Path "$d\shots\$mode.png")) {
+              if (Test-Path "$d\shots\$mode.error.txt") { Get-Content "$d\shots\$mode.error.txt" }
+              throw "no screenshot: $mode.png was not made"
+            }
+          }
+          New-Item -ItemType Directory -Force shots | Out-Null
+          Copy-Item "$d\shots\*.png" shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-windows
+          path: shots/*.png
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DriveSync-Windows
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test and build (x64 AppImage)
+        run: ./build-linux.sh --test
+      - name: Screenshots on demo data (proves the window opens and syncs)
+        run: |
+          sudo apt-get install -y -qq xvfb >/dev/null
+          d="$RUNNER_TEMP/demo"
+          mkdir -p "$d/home/Documents/Projects" "$d/home/Downloads" "$d/home/Music" "$d/home/Pictures/2026" "$d/drive/Pictures/2025"
+          for f in Documents/notes.txt Documents/Projects/plan.md Downloads/report.xlsx Music/track01.flac Pictures/2026/IMG_0001.heic; do head -c 4096 /dev/urandom > "$d/home/$f"; done
+          for f in IMG_0901.heic IMG_0902.heic; do head -c 8192 /dev/urandom > "$d/drive/Pictures/2025/$f"; done
+          cat > "$d/settings.json" <<JSON
+          {"destinationRoot":"$d/drive","autoSync":true,"theme":"dark","excluded":[],"folders":[{"path":"$d/home/Documents","enabled":true},{"path":"$d/home/Downloads","enabled":true},{"path":"$d/home/Music","enabled":true},{"path":"$d/home/Pictures","enabled":true}]}
+          JSON
+          DRIVESYNC_SETTINGS="$d/settings.json" DRIVESYNC_HOME="$d/home" DRIVESYNC_LANG=en \
+            timeout 180 xvfb-run -a -s "-screen 0 1600x1000x24" dotnet run --project LinuxApp -c Release -- --capture "$d/shots"
+          test -f "$d/shots/folders.png"
+          mkdir -p shots && cp "$d"/shots/*.png shots/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-linux
+          path: shots/*.png
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DriveSync-Linux
+          path: dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 3
+
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [macos, windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: DriveSync-*
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -1)
+          TAG="v$VERSION"
+          sed "s/<version>/$VERSION/g" .github/release-notes.md > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # The same version again: the tag moves to this commit and the files are replaced.
+            git tag -f "$TAG" "$GITHUB_SHA"
+            git push -f origin "refs/tags/$TAG"
+            gh release upload "$TAG" dist/* --clobber
+            for asset in $(gh release view "$TAG" --json assets -q '.assets[].name'); do
+              [ -e "dist/$asset" ] || gh release delete-asset "$TAG" "$asset" --yes
+            done
+            gh release edit "$TAG" --title "DriveSync $TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "DriveSync $TAG" --notes-file notes.md
+          fi

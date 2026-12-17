@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=DriveSync
+GenericName=Folder Sync
+Comment=Keeps chosen folders copied onto an external drive
+Exec=DriveSync
+Icon=drivesync
+Terminal=false
+Categories=Utility;FileTools;
+Keywords=backup;sync;drive;copy;folders;
+StartupWMClass=DriveSync
