@@ -110,7 +110,7 @@ public static class Trash
         {
             // Relative to the volume's root, as the path is written (the root may be reached through a link).
             var canonical = Path.Combine(Platform.Canonical(Path.GetDirectoryName(full) ?? full), Path.GetFileName(full));
-            recorded = Path.GetRelativePath(Platform.Canonical(topDir), canonical);
+            recorded = Path.GetRelativePath(Platform.Canonical(topDir), canonical).Replace(Path.DirectorySeparatorChar, '/');   // the format's separator is "/" everywhere
         }
         var record = "[Trash Info]\nPath=" + Encode(recorded) + "\nDeletionDate=" +
                      DateTime.Now.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture) + "\n";
