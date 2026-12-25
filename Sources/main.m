@@ -217,6 +217,78 @@ static int SelfTest(void) {
           @"one level, as the watcher asks: a folder deleted on the Mac leaves the mirror");
     for (NSString *t in s.trashedPaths) [fm removeItemAtPath:t error:nil];
 
+    // ── mirror never takes "cannot tell" for "gone" ──
+    NSString *gSrc = [root stringByAppendingPathComponent:@"Mac/Guard"], *gDst = [root stringByAppendingPathComponent:@"Drive/Guard"];
+    Put([gSrc stringByAppendingPathComponent:@"keep.txt"], @"keep");
+    Put([gSrc stringByAppendingPathComponent:@"locked/in.txt"], @"in");
+    Put([gSrc stringByAppendingPathComponent:@"locked/deep/er.txt"], @"deeper");
+    DSEngine *guard = [DSEngine new];
+    guard.reserveBytes = 0;
+    guard.mirror = YES;
+    guard.trashReplaced = YES;
+    [guard syncSource:gSrc dest:gDst relative:@"" recursive:YES];
+    Put([gDst stringByAppendingPathComponent:@"stale.txt"], @"extra");
+    // The source answers "permission denied" for everything in one folder: an error, not an absence.
+    chmod([gSrc stringByAppendingPathComponent:@"locked"].fileSystemRepresentation, 0);
+    s = [guard syncSource:gSrc dest:gDst relative:@"" recursive:YES];
+    chmod([gSrc stringByAppendingPathComponent:@"locked"].fileSystemRepresentation, 0755);
+    Check(Has([gDst stringByAppendingPathComponent:@"locked/in.txt"]) && Has([gDst stringByAppendingPathComponent:@"locked/deep/er.txt"]) &&
+          !Has([gDst stringByAppendingPathComponent:@"stale.txt"]) && s.trashedPaths.count == 1 && s.errors.count,
+          [NSString stringWithFormat:@"mirror: a source folder that cannot be read keeps its copy; a real extra still goes (trashed %lu, errors %lu)",
+           (unsigned long)s.trashedPaths.count, (unsigned long)s.errors.count]);
+    for (NSString *t in s.trashedPaths) [fm removeItemAtPath:t error:nil];
+    // The source goes away while the pass runs and an empty folder sits at its path (a drive pulled out).
+    Put([gDst stringByAppendingPathComponent:@"stale.txt"], @"extra");
+    NSString *gAway = [root stringByAppendingPathComponent:@"Mac/Guard-away"];
+    __block BOOL pulled = NO;
+    guard.isCancelled = ^BOOL {
+        if (!pulled) {
+            pulled = YES;
+            [fm moveItemAtPath:gSrc toPath:gAway error:nil];
+            [fm createDirectoryAtPath:gSrc withIntermediateDirectories:YES attributes:nil error:nil];
+        }
+        return NO;
+    };
+    s = [guard syncSource:gSrc dest:gDst relative:@"" recursive:YES];
+    Check(pulled && Has([gDst stringByAppendingPathComponent:@"keep.txt"]) && Has([gDst stringByAppendingPathComponent:@"locked/in.txt"]) &&
+          Has([gDst stringByAppendingPathComponent:@"stale.txt"]) && !s.trashedPaths.count && s.errors.count,
+          [NSString stringWithFormat:@"mirror: the source replaced by an empty folder mid-pass — nothing goes to the Trash (trashed %lu, extras seen %lld)",
+           (unsigned long)s.trashedPaths.count, s.extraCount]);
+    // …and the same once it is noticed only at the moment of moving things to the Trash.
+    [fm removeItemAtPath:gSrc error:nil];
+    [fm moveItemAtPath:gAway toPath:gSrc error:nil];
+    __block int asked = 0;
+    guard.isCancelled = ^BOOL {
+        // The plan asks once (nothing scanned yet); the next question comes from the loop that moves extras away.
+        if (++asked == 3) [fm moveItemAtPath:gSrc toPath:gAway error:nil];
+        return NO;
+    };
+    s = [guard syncSource:gSrc dest:gDst relative:@"" recursive:YES];
+    Check(asked >= 3 && Has([gDst stringByAppendingPathComponent:@"stale.txt"]) && Has([gDst stringByAppendingPathComponent:@"keep.txt"]) && !s.trashedPaths.count &&
+          s.errors.count, [NSString stringWithFormat:@"mirror: the source gone at the moment of trashing — nothing goes (asked %d, trashed %lu)", asked,
+                           (unsigned long)s.trashedPaths.count]);
+    [fm moveItemAtPath:gAway toPath:gSrc error:nil];
+    guard.isCancelled = nil;
+    // An empty source folder with a full copy: held for the user, unless they said yes.
+    NSString *hSrc = [root stringByAppendingPathComponent:@"Mac/Held"], *hDst = [root stringByAppendingPathComponent:@"Drive/Held"];
+    [fm createDirectoryAtPath:hSrc withIntermediateDirectories:YES attributes:nil error:nil];
+    Put([hDst stringByAppendingPathComponent:@"one.txt"], @"1");
+    Put([hDst stringByAppendingPathComponent:@"two/2.txt"], @"2");
+    s = [guard syncSource:hSrc dest:hDst relative:@"" recursive:YES];
+    Check(s.extrasHeld && s.extraCount == 2 && !s.trashedPaths.count && Has([hDst stringByAppendingPathComponent:@"one.txt"]) &&
+          Has([hDst stringByAppendingPathComponent:@"two/2.txt"]), @"mirror: an empty source does not empty the copy by itself (held for the user)");
+    // Most of a big copy going at once is held too; a few files of many are not.
+    Put([hSrc stringByAppendingPathComponent:@"stay.txt"], @"stay");
+    for (int i = 0; i < 60; i++) Put([hDst stringByAppendingPathComponent:[NSString stringWithFormat:@"many/%02d.txt", i]], @"m");
+    s = [guard syncSource:hSrc dest:hDst relative:@"" recursive:YES];
+    Check(s.extrasHeld && s.copied == 1 && s.extraCount == 62 && !s.trashedPaths.count && Has([hDst stringByAppendingPathComponent:@"many/59.txt"]),
+          [NSString stringWithFormat:@"mirror: 62 extras against 1 kept file are held, the copying is still done (extras %lld)", s.extraCount]);
+    guard.allowMassTrash = YES;
+    s = [guard syncSource:hSrc dest:hDst relative:@"" recursive:YES];
+    Check(!s.extrasHeld && s.trashedPaths.count == 3 && !Has([hDst stringByAppendingPathComponent:@"many"]) && Has([hDst stringByAppendingPathComponent:@"stay.txt"]),
+          [NSString stringWithFormat:@"mirror: after the user's yes the extras go to the Trash (trashed %lu)", (unsigned long)s.trashedPaths.count]);
+    for (NSString *t in s.trashedPaths) [fm removeItemAtPath:t error:nil];
+
     // ── exact copy the other way: the Mac's folder becomes the drive's ──
     NSString *eMac = [root stringByAppendingPathComponent:@"Mac/Exact"], *eDrive = [root stringByAppendingPathComponent:@"Drive/Exact"];
     Put([eMac stringByAppendingPathComponent:@"only-mac.txt"], @"mac");
@@ -486,6 +558,21 @@ static NSMenuItem *Item(NSString *title, SEL action, NSString *key) {
         [_window captureInto:capture];
         return;
     }
+    // A mirror about to remove most of a copy asks first: a source that went away looks the same as one emptied on purpose.
+    m.confirmMassTrash = ^(DSFolder *folder, DSStats *stats) {
+        BOOL fromDrive = folder.mirror && folder.mirrorFromDrive;
+        NSAlert *alert = [NSAlert new];
+        alert.alertStyle = NSAlertStyleWarning;
+        alert.messageText = [NSString stringWithFormat:L(@"Убрать в корзину %lld файлов из копии «%@»?"), stats.extraCount, folder.name];
+        NSString *side = fromDrive ? [DSModel.shared sourceVolumeOf:folder] : [DSModel.shared driveVolume];
+        NSString *origin = fromDrive ? [DSModel.shared.settings destinationFor:folder] : folder.path;
+        alert.informativeText = [NSString stringWithFormat:L(@"Зеркало нашло на %@ %lld файлов (%@), которых нет в папке %@. Это большая часть копии — так бывает и когда исходная папка недоступна или опустела по ошибке. Пока вы не решите, копия остаётся как есть."),
+                                 side, stats.extraCount, DSFormatBytes(stats.extraBytes), DSAbbreviate(origin)];
+        [alert addButtonWithTitle:L(@"Оставить как есть")];
+        [alert addButtonWithTitle:L(@"Убрать в корзину")];
+        [NSApp activateIgnoringOtherApps:YES];
+        if ([alert runModal] == NSAlertSecondButtonReturn) [DSModel.shared trashHeldExtras:folder];
+    };
     // Ask for Full Disk Access first: without it macOS would ask folder by folder as the first pass reaches them.
     if ([DSModel hasFullDiskAccess]) [m start];
     else [_window askForFullDiskAccess:^{ [m start]; }];

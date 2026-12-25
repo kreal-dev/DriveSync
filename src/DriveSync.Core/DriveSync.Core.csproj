@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="DriveSync.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Strings\en.json" LogicalName="DriveSync.Core.Strings.en.json" />
     <EmbeddedResource Include="Strings\pc.json" LogicalName="DriveSync.Core.Strings.pc.json" />
   </ItemGroup>

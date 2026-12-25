@@ -25,6 +25,8 @@ static const NSTimeInterval kFullPassInterval = 3600;
 @property (nonatomic) BOOL manual;
 /// Once, on request: the target becomes an exact copy of the source (pull: the Mac of the drive).
 @property (nonatomic) BOOL exact;
+/// The user has seen how much the mirror removes and said yes: an unusually large removal is not held back.
+@property (nonatomic) BOOL allowMass;
 @property (nonatomic, readonly) NSString *key;
 @end
 @implementation DSJob
@@ -32,6 +34,7 @@ static const NSTimeInterval kFullPassInterval = 3600;
 @end
 
 @implementation DSModel {
+    NSMutableSet<NSString *> *_askedMass;
     BOOL _pulling;
     DSSettings *_settings;
     NSMutableArray<DSJob *> *_queue;
@@ -221,7 +224,10 @@ static const NSTimeInterval kFullPassInterval = 3600;
 - (void)enqueue:(DSJob *)job {
     for (DSJob *queued in _queue) {
         // A whole pass of the folder already waiting covers anything inside it.
-        if (!job.pull && !queued.pull && [queued.folderPath isEqualToString:job.folderPath] && queued.recursive && !queued.relative.length) return;
+        if (!job.pull && !queued.pull && [queued.folderPath isEqualToString:job.folderPath] && queued.recursive && !queued.relative.length) {
+            queued.allowMass = queued.allowMass || (job.allowMass && !queued.exact);
+            return;
+        }
         if ([queued.key isEqualToString:job.key]) {
             queued.recursive = queued.recursive || job.recursive;
             return;
@@ -242,6 +248,7 @@ static const NSTimeInterval kFullPassInterval = 3600;
 }
 
 - (void)queueAll:(BOOL)manual {
+    if (manual) [_askedMass removeAllObjects];   // a pass the user asked for may ask them again
     if (![_settings destinationAvailable]) {
         [self addLog:[NSString stringWithFormat:L(@"Диск %@ не подключён"), _settings.destinationRoot] level:2];
         [self changed];
@@ -263,7 +270,12 @@ static const NSTimeInterval kFullPassInterval = 3600;
     [self changed];
 }
 
-- (void)syncFolder:(DSFolder *)folder {
+- (void)syncFolder:(DSFolder *)folder { [self syncFolder:folder allowMass:NO]; }
+
+- (void)trashHeldExtras:(DSFolder *)folder { [self syncFolder:folder allowMass:YES]; }
+
+- (void)syncFolder:(DSFolder *)folder allowMass:(BOOL)allowMass {
+    [_askedMass removeObject:folder.path];   // a pass the user asked for may ask them again
     if (![_settings destinationAvailable]) {
         [self addLog:[NSString stringWithFormat:L(@"Диск %@ не подключён"), _settings.destinationRoot] level:2];
         [self changed];
@@ -274,6 +286,7 @@ static const NSTimeInterval kFullPassInterval = 3600;
     job.relative = @"";
     job.recursive = YES;
     job.manual = YES;
+    job.allowMass = allowMass;
     [self enqueue:job];
     [self pump];
     [self changed];
@@ -332,6 +345,9 @@ static const NSTimeInterval kFullPassInterval = 3600;
     // A mirror: the drive's copy is made the Mac's; what goes is kept in the Trash.
     push.mirror = folder.mirror || (job.exact && !job.pull);
     push.trashReplaced = push.mirror;
+    // An exact copy is asked for from the comparison, which lists what goes; a mirror's own passes ask before a
+    // removal that looks like a lost source.
+    push.allowMassTrash = pull.allowMassTrash = job.exact || job.allowMass;
     pull.mirror = job.exact && job.pull;
     pull.sourceWinsTies = NO;
     pull.trashReplaced = YES;
@@ -414,6 +430,15 @@ static const NSTimeInterval kFullPassInterval = 3600;
     if (folder.mirror && !folder.mirrorFromDrive && !job.pull && !job.exact && stats.trashedPaths.count)
         [self addLog:[NSString stringWithFormat:L(@"%@: зеркало — в корзину на %@ отправлено %lld"), where, [self driveVolume],
                       (long long)stats.trashedPaths.count] level:1];
+    if (stats.extrasHeld && ![_askedMass containsObject:folder.path]) {
+        BOOL fromDrive = folder.mirror && folder.mirrorFromDrive;
+        NSString *side = fromDrive ? [self sourceVolumeOf:folder] : [self driveVolume];
+        [self addLog:[NSString stringWithFormat:L(@"%@: зеркало оставило на %@ %lld файлов (%@), которых нет в источнике — так много убирается только после подтверждения"),
+                      folder.name, side, stats.extraCount, DSFormatBytes(stats.extraBytes)] level:2];
+        if (!_askedMass) _askedMass = [NSMutableSet set];
+        [_askedMass addObject:folder.path];   // asked once; again after the next pass the user starts
+        if (self.confirmMassTrash) self.confirmMassTrash(folder, stats);
+    }
     if (folder.mirror) {
         folder.driveNewerCount = folder.driveNewerBytes = 0;
         folder.driveNewerItems = @[];
@@ -597,7 +622,8 @@ static const NSTimeInterval kFullPassInterval = 3600;
         NSString *from = fromDrive ? [self driveVolume] : [self sourceVolumeOf:folder], *to = fromDrive ? [self sourceVolumeOf:folder] : [self driveVolume];
         [self addLog:[NSString stringWithFormat:L(@"%@: зеркало %@ → %@ включено"), folder.name, from, to] level:0];
     }
-    if (folder.enabled && (_settings.autoSync && _settings.ready) && [_settings destinationAvailable]) [self syncFolder:folder];
+    // Turned on from the preview that lists what goes: that is the user's yes for the first pass.
+    if (folder.enabled && (_settings.autoSync && _settings.ready) && [_settings destinationAvailable]) [self syncFolder:folder allowMass:mirror];
     [self changed];
 }
 

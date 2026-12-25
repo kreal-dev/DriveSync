@@ -1,6 +1,7 @@
 #import "DSSync.h"
 #import <CoreServices/CoreServices.h>
 #include <fts.h>
+#include <dirent.h>
 #include <sys/stat.h>
 #include <sys/mount.h>
 #include <sys/time.h>
@@ -264,6 +265,11 @@ static const size_t kChunk = 4 << 20;
 
 @implementation DSEngine {
     NSMutableArray<NSString *> *_trashed, *_timeErrors;
+    /// Source folders the plan could not read, relative ("" is the root): nothing under them is known to be missing.
+    NSMutableArray<NSString *> *_unread;
+    /// The source root as the pass found it, and whether it had anything in it.
+    struct stat _rootStat;
+    BOOL _rootEmpty;
 }
 
 - (instancetype)init {
@@ -280,9 +286,10 @@ static const size_t kChunk = 4 << 20;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         builtIn = [NSSet setWithArray:@[ @".DS_Store", @".localized", @".Trash", @".Trashes", @".Spotlight-V100", @".fseventsd",
-                                          @".TemporaryItems", @".DocumentRevisions-V100", @"Icon\r", @".com.apple.timemachine.donotpresent" ]];
+                                          @".TemporaryItems", @".DocumentRevisions-V100", @"Icon\r", @".com.apple.timemachine.donotpresent",
+                                          @".DriveSync-Trash" ]];
     });
-    if ([builtIn containsObject:name] || [name hasPrefix:@"._"] || [name hasPrefix:@".dsync-tmp-"]) return YES;
+    if ([builtIn containsObject:name] || [name hasPrefix:@"._"] || [name hasPrefix:@".dsync-tmp-"] || [name hasPrefix:@".Trash-"]) return YES;
     for (NSString *pattern in self.excluded) {
         if ([pattern hasPrefix:@"*"]) {
             if ([name hasSuffix:[pattern substringFromIndex:1]]) return YES;
@@ -376,9 +383,13 @@ static int SetTimes(NSString *path, struct timespec atime, struct timespec mtime
         return stats;
     }
     size_t rootLen = strlen(paths[0]);
+    _rootStat = rootStat;
+    _rootEmpty = YES;
+    _unread = [NSMutableArray array];
     FTSENT *e;
     while ((e = fts_read(fts))) {
         if ((stats.scanned & 1023) == 0 && [self cancelled]) { stats.cancelled = YES; break; }
+        if (e->fts_level == 1) _rootEmpty = NO;
         NSString *name = [NSString stringWithUTF8String:e->fts_name] ?: @"";
         NSString *rel = e->fts_pathlen > rootLen ? [NSString stringWithUTF8String:e->fts_path + rootLen + 1] : @"";
         NSString *target = rel.length ? [dstRoot stringByAppendingPathComponent:rel] : dstRoot;
@@ -440,6 +451,8 @@ static int SetTimes(NSString *path, struct timespec atime, struct timespec mtime
             case FTS_ERR:
             case FTS_NS:
                 [stats.errors addObject:Errno([NSString stringWithUTF8String:e->fts_path], e->fts_errno)];
+                // What is under a folder that cannot be read is unknown, not missing: the mirror leaves its copy alone.
+                if (e->fts_errno != ENOENT) [_unread addObject:e->fts_info == FTS_NS ? rel.stringByDeletingLastPathComponent : rel];
                 break;
             default:  // links (the drive is exFAT: it keeps none), sockets, cycles
                 break;
@@ -452,7 +465,7 @@ static int SetTimes(NSString *path, struct timespec atime, struct timespec mtime
     if (self.mirror && !stats.cancelled) [self collectExtrasFrom:srcRoot target:dstRoot recursive:recursive into:extras stats:stats];
     if (stats.cancelled || self.dryRun) return stats;
     if (!plan.count) {
-        [self trashExtras:extras root:dstRoot stats:stats];
+        [self trashExtras:extras source:srcRoot root:dstRoot whole:!relative.length stats:stats];
         return stats;
     }
 
@@ -490,7 +503,7 @@ static int SetTimes(NSString *path, struct timespec atime, struct timespec mtime
         [stats.copiedPaths addObject:item.src];
     }
     if (self.progress) self.progress(@"", done, planBytes);
-    if (!stats.cancelled) [self trashExtras:extras root:dstRoot stats:stats];
+    if (!stats.cancelled) [self trashExtras:extras source:srcRoot root:dstRoot whole:!relative.length stats:stats];
     return stats;
 }
 
@@ -519,10 +532,22 @@ static int SetTimes(NSString *path, struct timespec atime, struct timespec mtime
             if (e->fts_info == FTS_D) fts_set(fts, e, FTS_SKIP);
             continue;
         }
-        struct stat ss;
-        BOOL there = lstat([source stringByAppendingPathComponent:rel].fileSystemRepresentation, &ss) == 0;
-        if (there) {
+        if ([self unread:rel]) {   // under a source folder that could not be read: the plan has reported it
+            if (e->fts_info == FTS_D) fts_set(fts, e, FTS_SKIP);
+            continue;
+        }
+        int code = Missing([source stringByAppendingPathComponent:rel]);
+        if (code == 0) {
             if (e->fts_info == FTS_D && !recursive && e->fts_level == 1) fts_set(fts, e, FTS_SKIP);
+            continue;
+        }
+        if (code > 0) {
+            // Not "no such file": the source could not be asked (gone, input/output error, no permission). Whether
+            // the source has it is unknown, so the copy stays.
+            if (stats.errors.count < 200)
+                [stats.errors addObject:[NSString stringWithFormat:L(@"%@ — %@: копия оставлена как есть"),
+                                         DSAbbreviate([source stringByAppendingPathComponent:rel]), @(strerror(code))]];
+            if (e->fts_info == FTS_D) fts_set(fts, e, FTS_SKIP);
             continue;
         }
         [extras addObject:rel];
@@ -536,10 +561,56 @@ static int SetTimes(NSString *path, struct timespec atime, struct timespec mtime
     fts_close(fts);
 }
 
-- (void)trashExtras:(NSArray<NSString *> *)extras root:(NSString *)root stats:(DSStats *)stats {
+/// 0: the source has `path`; -1: it does not (no such file, or a file where a folder would be); else the errno of a
+/// question that got no answer, which is never taken for "missing".
+static int Missing(NSString *path) {
+    struct stat st;
+    if (lstat(path.fileSystemRepresentation, &st) == 0) return 0;
+    return errno == ENOENT || errno == ENOTDIR ? -1 : (errno ?: EIO);
+}
+
+- (BOOL)unread:(NSString *)rel {
+    for (NSString *folder in _unread)
+        if (!folder.length || [rel hasPrefix:[folder stringByAppendingString:@"/"]]) return YES;
+    return NO;
+}
+
+/// The source folder is still the one the pass read: there, a folder, the same one (a volume that went away leaves
+/// nothing or another folder at its path), and it can be listed.
+- (BOOL)sourceStillThere:(NSString *)source {
+    struct stat now;
+    if (lstat(source.fileSystemRepresentation, &now) != 0 || !S_ISDIR(now.st_mode)) return NO;
+    if (now.st_dev != _rootStat.st_dev || now.st_ino != _rootStat.st_ino) return NO;
+    DIR *dir = opendir(source.fileSystemRepresentation);
+    if (!dir) return NO;
+    closedir(dir);
+    return YES;
+}
+
+- (void)trashExtras:(NSArray<NSString *> *)extras source:(NSString *)source root:(NSString *)root whole:(BOOL)whole stats:(DSStats *)stats {
+    if (!extras.count) return;
+    if (![self sourceStillThere:source]) {
+        [stats.errors addObject:[NSString stringWithFormat:L(@"%@ — папка недоступна: зеркало ничего не убрало в корзину"), DSAbbreviate(source)]];
+        return;
+    }
+    // Most of the copy going at once, or all of it because the source is empty, is what a lost source looks like.
+    long long had = stats.unchanged + stats.replacedCount + stats.extraCount;
+    if (!self.allowMassTrash && ((stats.extraCount >= 50 && stats.extraCount * 2 > had) || (whole && _rootEmpty))) {
+        stats.extrasHeld = YES;
+        return;
+    }
     for (NSString *rel in extras) {
         if ([self cancelled]) { stats.cancelled = YES; return; }
         NSString *path = [root stringByAppendingPathComponent:rel];
+        // Asked once more, now: only what the source still answers "no such file" for goes.
+        int code = Missing([source stringByAppendingPathComponent:rel]);
+        if (code > 0) [stats.errors addObject:[NSString stringWithFormat:L(@"%@ — %@: копия оставлена как есть"),
+                                               DSAbbreviate([source stringByAppendingPathComponent:rel]), @(strerror(code))]];
+        if (code >= 0) continue;
+        if (![self sourceStillThere:source]) {
+            [stats.errors addObject:[NSString stringWithFormat:L(@"%@ — папка недоступна: зеркало ничего не убрало в корзину"), DSAbbreviate(source)]];
+            return;
+        }
         NSURL *trashed = nil;
         NSError *error;
         if ([NSFileManager.defaultManager trashItemAtURL:[NSURL fileURLWithPath:path] resultingItemURL:&trashed error:&error])

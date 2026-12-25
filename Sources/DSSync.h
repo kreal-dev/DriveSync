@@ -97,6 +97,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// run, only counted: count, bytes, first 200 paths relative to the root.
 @property (nonatomic) long long extraCount, extraBytes;
 @property (nonatomic, strong) NSMutableArray<NSString *> *extraPaths;
+/// Mirror: the extras were left where they are because there are unusually many (see DSEngine.allowMassTrash):
+/// the user is asked first.
+@property (nonatomic) BOOL extrasHeld;
 /// Where replaced target files went in the Trash.
 @property (nonatomic, strong) NSMutableArray<NSString *> *trashedPaths;
 @property (nonatomic) BOOL cancelled;
@@ -114,6 +117,10 @@ typedef BOOL (^DSCancelled)(void);
 /// Mirror: the source wins every difference (its versions replace the target's, which go to the Trash with
 /// TrashReplaced), and what the target has that the source lacks goes to the Trash too. Never with a dry run's writes.
 @property (nonatomic) BOOL mirror;
+/// Mirror moves extras to the Trash even when they are most of the copy. Off (the default): a pass that would
+/// remove 50 files or more and over half of what the target has, or anything at all while the source folder is
+/// empty, leaves them and sets DSStats.extrasHeld — a source that went away looks exactly like that.
+@property (nonatomic) BOOL allowMassTrash;
 /// Bytes to keep free on the target.
 @property (nonatomic) long long reserveBytes;
 /// Only work out what would be copied.

@@ -41,6 +41,12 @@ typedef NS_ENUM(NSInteger, DSPage) { DSPageFolders, DSPageLog, DSPageSettings, D
 /// Every ticked folder, whole.
 - (void)syncAll;
 - (void)syncFolder:(DSFolder *)folder;
+/// A mirror pass found unusually many files to remove (most of the copy, or all of it with the source empty) and
+/// left them: the app asks the user, once per folder until they start a pass themselves. `stats` has extraCount,
+/// extraBytes and the first extraPaths. On yes: trashHeldExtras.
+@property (nonatomic, copy, nullable) void (^confirmMassTrash)(DSFolder *folder, DSStats *stats);
+/// The user's yes: a whole pass of the folder that moves the extras to the Trash however many there are.
+- (void)trashHeldExtras:(DSFolder *)folder;
 /// Drive → Mac for one folder: what the drive has and the Mac lacks or has older. Replaced Mac files go to the Trash.
 - (void)pullFolder:(DSFolder *)folder;
 /// Once: one side becomes an exact copy of the other; what the target had extra or different goes to its Trash.

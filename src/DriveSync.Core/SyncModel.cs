@@ -22,6 +22,8 @@ public sealed class SyncModel : IDisposable
         public bool Recursive, Pull, Manual;
         /// <summary>Once, on request: the target becomes an exact copy of the source (pull: this computer of the drive).</summary>
         public bool Exact;
+        /// <summary>The user has seen how much the mirror removes and said yes: an unusually large removal is not held back.</summary>
+        public bool AllowMass;
         public string Key => $"{FolderPath}|{Relative}|{(Pull ? 1 : 0)}|{(Exact ? 1 : 0)}";
     }
 
@@ -250,7 +252,11 @@ public sealed class SyncModel : IDisposable
         foreach (var queued in _queue)
         {
             // A whole pass of the folder already waiting covers anything inside it.
-            if (!job.Pull && !queued.Pull && !job.Exact && queued.FolderPath == job.FolderPath && queued.Recursive && queued.Relative.Length == 0) return;
+            if (!job.Pull && !queued.Pull && !job.Exact && queued.FolderPath == job.FolderPath && queued.Recursive && queued.Relative.Length == 0)
+            {
+                queued.AllowMass = queued.AllowMass || (job.AllowMass && !queued.Exact);
+                return;
+            }
             if (queued.Key == job.Key)
             {
                 queued.Recursive = queued.Recursive || job.Recursive;
@@ -278,6 +284,7 @@ public sealed class SyncModel : IDisposable
 
     private void QueueAll(bool manual)
     {
+        if (manual) _askedMass.Clear();   // a pass the user asked for may ask them again
         if (!Settings.DestinationAvailable)
         {
             AddLog(Loc.F("Диск %@ не подключён", Settings.DestinationRoot), 2);
@@ -296,17 +303,42 @@ public sealed class SyncModel : IDisposable
         RaiseChanged();
     }
 
-    public void SyncFolder(Folder folder)
+    public void SyncFolder(Folder folder) => SyncFolder(folder, false);
+
+    /// <summary>The user's yes to MassTrashHeld: a whole pass of the folder that moves the extras to the trash however many there are.</summary>
+    public void TrashHeldExtras(Folder folder) => SyncFolder(folder, true);
+
+    /// <summary>A mirror pass found unusually many files to remove (most of the copy, or all of it with the source empty) and left
+    /// them: the app asks the user, once per folder until they start a pass themselves. The stats have ExtraCount, ExtraBytes and
+    /// the first ExtraPaths. On yes: TrashHeldExtras.</summary>
+    public event Action<Folder, Stats>? MassTrashHeld;
+
+    /// <summary>The question MassTrashHeld puts to the user: its title, its text and the name of the button that says yes.</summary>
+    public (string Title, string Text, string Confirm) MassTrashQuestion(Folder folder, Stats stats)
+    {
+        var fromDrive = folder.Mirror && folder.MirrorFromDrive;
+        var side = fromDrive ? SourceVolume(folder) : DriveVolume;
+        var origin = fromDrive ? Settings.DestinationFor(folder) : folder.Path;
+        return (Loc.F("Убрать в корзину %lld файлов из копии «%@»?", stats.ExtraCount, folder.Name),
+            Loc.F("Зеркало нашло на %@ %lld файлов (%@), которых нет в папке %@. Это большая часть копии — так бывает и когда исходная папка недоступна или опустела по ошибке. Пока вы не решите, копия остаётся как есть.",
+                side, stats.ExtraCount, Loc.FormatBytes(stats.ExtraBytes), Loc.Abbreviate(origin)),
+            Loc.L("Убрать в корзину"));
+    }
+
+    private readonly HashSet<string> _askedMass = [];
+
+    private void SyncFolder(Folder folder, bool allowMass)
     {
         lock (_gate)
         {
+            _askedMass.Remove(folder.Path);   // a pass the user asked for may ask them again
             if (!Settings.DestinationAvailable)
             {
                 AddLog(Loc.F("Диск %@ не подключён", Settings.DestinationRoot), 2);
                 RaiseChanged();
                 return;
             }
-            Enqueue(new Job { FolderPath = folder.Path, Relative = "", Recursive = true, Manual = true });
+            Enqueue(new Job { FolderPath = folder.Path, Relative = "", Recursive = true, Manual = true, AllowMass = allowMass });
             Pump();
         }
         RaiseChanged();
@@ -439,6 +471,9 @@ public sealed class SyncModel : IDisposable
         // A mirror: the drive's copy is made this computer's; what goes is kept in the trash.
         push.Mirror = folder.Mirror || (job.Exact && !job.Pull);
         push.TrashReplaced = push.Mirror;
+        // An exact copy is asked for from the comparison, which lists what goes; a mirror's own passes ask before a removal
+        // that looks like a lost source.
+        push.AllowMassTrash = pull.AllowMassTrash = job.Exact || job.AllowMass;
         pull.Mirror = job.Exact && job.Pull;
         pull.SourceWinsTies = false;
         pull.TrashReplaced = true;
@@ -534,6 +569,13 @@ public sealed class SyncModel : IDisposable
                 AddLog(Loc.F("%@: всё уже на диске (%lld файлов)", folder.Name, stats.Unchanged), 1);
             if (folder.Mirror && !folder.MirrorFromDrive && !job.Pull && !job.Exact && stats.TrashedPaths.Count > 0)
                 AddLog(Loc.F("%@: зеркало — в корзину на %@ отправлено %lld", where, drive, (long)stats.TrashedPaths.Count), 1);
+            if (stats.ExtrasHeld && _askedMass.Add(folder.Path))   // asked once; again after the next pass the user starts
+            {
+                AddLog(Loc.F("%@: зеркало оставило на %@ %lld файлов (%@), которых нет в источнике — так много убирается только после подтверждения",
+                    folder.Name, folder.Mirror && folder.MirrorFromDrive ? source : drive, stats.ExtraCount, Loc.FormatBytes(stats.ExtraBytes)), 2);
+                var handler = MassTrashHeld;
+                if (handler != null) Raise(() => handler(folder, stats));
+            }
             if (folder.Mirror)
             {
                 folder.DriveNewerCount = folder.DriveNewerBytes = 0;
@@ -605,9 +647,10 @@ public sealed class SyncModel : IDisposable
         RaiseChanged();
     }
 
-    private void SyncFolderLocked(Folder folder)
+    private void SyncFolderLocked(Folder folder, bool allowMass = false)
     {
-        Enqueue(new Job { FolderPath = folder.Path, Relative = "", Recursive = true, Manual = true });
+        _askedMass.Remove(folder.Path);
+        Enqueue(new Job { FolderPath = folder.Path, Relative = "", Recursive = true, Manual = true, AllowMass = allowMass });
         Pump();
     }
 
@@ -717,7 +760,8 @@ public sealed class SyncModel : IDisposable
                 string from = fromDrive ? DriveVolume : SourceVolume(folder), to = fromDrive ? SourceVolume(folder) : DriveVolume;
                 AddLog(Loc.F("%@: зеркало %@ → %@ включено", folder.Name, from, to), 0);
             }
-            if (folder.Enabled && Settings.AutoSync && Settings.Ready && Settings.DestinationAvailable) SyncFolderLocked(folder);
+            // Turned on from the preview that lists what goes: that is the user's yes for the first pass.
+            if (folder.Enabled && Settings.AutoSync && Settings.Ready && Settings.DestinationAvailable) SyncFolderLocked(folder, allowMass: on);
         }
         RaiseChanged();
     }

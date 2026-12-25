@@ -45,6 +45,15 @@ NSString *L(NSString *key) {
             @"%@: %@ → %@ — скопировано %lld (%@), в корзину %lld": @"%@: %@ → %@ — %lld copied (%@), %lld moved to the Trash",
             @"%@: зеркало %@ → %@ включено": @"%@: mirror %@ → %@ is on",
             @"%@: зеркало — в корзину на %@ отправлено %lld": @"%@: mirror — moved to the Trash on %@: %lld",
+            @"%@ — %@: копия оставлена как есть": @"%@ — %@: its copy is left as it is",
+            @"%@ — папка недоступна: зеркало ничего не убрало в корзину": @"%@ — the folder is not available: the mirror moved nothing to the Trash",
+            @"%@: зеркало оставило на %@ %lld файлов (%@), которых нет в источнике — так много убирается только после подтверждения":
+                @"%@: the mirror left on %@ %lld files (%@) that the source does not have — that many are removed only after you confirm",
+            @"Убрать в корзину %lld файлов из копии «%@»?": @"Move %lld files of the copy of “%@” to the Trash?",
+            @"Зеркало нашло на %@ %lld файлов (%@), которых нет в папке %@. Это большая часть копии — так бывает и когда исходная папка недоступна или опустела по ошибке. Пока вы не решите, копия остаётся как есть.":
+                @"On %@ the mirror found %lld files (%@) that the folder %@ does not have. That is most of the copy — which is also what it looks like when the source folder is unavailable or was emptied by mistake. Until you decide, the copy stays as it is.",
+            @"Оставить как есть": @"Keep the Copy",
+            @"Убрать в корзину": @"Move to Trash",
             @"%@: на %@ теперь точная копия с %@ — скопировано %lld, в корзину %lld": @"%@: %@ is now an exact copy of %@ — %lld copied, %lld moved to the Trash",
             @"%@: на %@ уже всё как на %@": @"%@: %@ already matches %@",
             @"«Как на %@»: в корзину на %@ уйдёт файлов: %@. «Как на %@»: в корзину на %@ уйдёт файлов: %@. Из корзины можно вернуть нужное.": @"“Like %@”: files moved to the Trash on %@: %@. “Like %@”: files moved to the Trash on %@: %@. Anything can be put back from the Trash.",

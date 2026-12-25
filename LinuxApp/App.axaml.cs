@@ -51,6 +51,15 @@ public sealed class App : Application
             }
             else window.UseSavedPlacement(WindowPlacement.Load());
 
+            // A mirror about to remove most of a copy asks first: a source that went away looks the same as one emptied on purpose.
+            var model = _model;
+            if (!capturing)
+                model.MassTrashHeld += (folder, stats) => Dispatcher.UIThread.Post(async () =>
+                {
+                    var (title, text, confirm) = model.MassTrashQuestion(folder, stats);
+                    window.ShowAndRaise();
+                    if (await Dialogs.Confirm(window, title, text, confirm, Str.L("Оставить как есть"))) model.TrashHeldExtras(folder);
+                });
             _model.Start();
             if (!capturing)
             {

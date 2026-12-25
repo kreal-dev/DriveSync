@@ -105,6 +105,14 @@ public sealed class AppVm : Bindable, IDisposable
     public AppVm(SyncModel model)
     {
         Model = model;
+        // A mirror about to remove most of a copy asks first: a source that went away looks the same as one emptied on purpose.
+        model.MassTrashHeld += (folder, stats) => _ui.BeginInvoke(() =>
+        {
+            if (_disposed) return;
+            var (title, text, confirm) = Model.MassTrashQuestion(folder, stats);
+            var owner = Application.Current?.MainWindow is { IsVisible: true } window ? window : null;
+            if (ConfirmDialog.Ask(owner, title, text, confirm)) Model.TrashHeldExtras(folder);
+        });
         model.Changed += () =>
         {
             if (Interlocked.Exchange(ref _refreshPosted, 1) == 0)

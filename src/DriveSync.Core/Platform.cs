@@ -145,6 +145,27 @@ public static class Platform
         return current.Length > root.Length ? current.TrimEnd(Path.DirectorySeparatorChar) : current;
     }
 
+    /// <summary>The root of the volume holding <paramref name="path"/> (the nearest existing parent is used when it is not there):
+    /// "E:\\" on Windows, the mount point elsewhere ("/" when no other mount holds it). Links on the way are resolved.</summary>
+    public static string MountPoint(string path)
+    {
+        var full = Path.GetFullPath(path);
+        if (OperatingSystem.IsWindows()) return Path.GetPathRoot(full) ?? "";
+        while (!Directory.Exists(full) && !File.Exists(full) && Path.GetDirectoryName(full) is { Length: > 0 } parent) full = parent;
+        full = Canonical(full);
+        var mount = "/";
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            try
+            {
+                var m = drive.RootDirectory.FullName.TrimEnd('/');
+                if (m.Length > mount.Length && (full == m || full.StartsWith(m + "/", StringComparison.Ordinal))) mount = m;
+            }
+            catch { /* a mount that cannot be read is not the one */ }
+        }
+        return mount;
+    }
+
     /// <summary>Free bytes on the volume holding <paramref name="path"/>; long.MaxValue when it cannot be told.</summary>
     public static long FreeBytes(string path) => VolumeInfo(path)?.Free ?? long.MaxValue;
 }

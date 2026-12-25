@@ -23,6 +23,8 @@ public sealed class Stats
     /// on a dry run, only counted. Count of files, their bytes, the first 200 paths ("name/" for a folder).</summary>
     public long ExtraCount, ExtraBytes;
     public List<string> ExtraPaths { get; } = [];
+    /// <summary>Mirror: the extras were left where they are because there are unusually many (see Engine.AllowMassTrash): the user is asked first.</summary>
+    public bool ExtrasHeld;
     public bool Cancelled;
 }
 
@@ -37,7 +39,7 @@ public sealed class Engine
     private static readonly HashSet<string> BuiltIn = new(StringComparer.Ordinal)
     {
         ".DS_Store", ".localized", ".Trash", ".Trashes", ".Spotlight-V100", ".fseventsd", ".TemporaryItems",
-        ".DocumentRevisions-V100", "Icon\r", ".com.apple.timemachine.donotpresent",
+        ".DocumentRevisions-V100", "Icon\r", ".com.apple.timemachine.donotpresent", Trash.OwnFolderName,
     };
 
     /// <summary>Names never copied, on top of the built-in ones.</summary>
@@ -56,6 +58,12 @@ public sealed class Engine
     /// <summary>The source wins every difference: its version replaces the target's even if that is newer (to the trash with
     /// TrashReplaced), and what the target has that the source lacks goes to the trash after the copy. A dry run only counts.</summary>
     public bool Mirror { get; set; }
+    /// <summary>Mirror moves extras to the trash even when they are most of the copy. Off (the default): a pass that would remove
+    /// 50 files or more and over half of what the target has, or anything at all while the source folder is empty, leaves them
+    /// and sets Stats.ExtrasHeld. A source that went away looks exactly like that.</summary>
+    public bool AllowMassTrash { get; set; }
+    /// <summary>Tests: stands in for asking the file system whether the source has a path.</summary>
+    internal Func<string, Presence>? ProbeSource { get; set; }
     /// <summary>Same bytes, other times: give the target the source's time.</summary>
     public bool FixTargetTimes { get; set; }
     /// <summary>Same bytes, other times: give the source the target's time (the drive to Mac pass). Never set both.</summary>
@@ -63,7 +71,8 @@ public sealed class Engine
 
     public bool IsExcludedName(string name)
     {
-        if (BuiltIn.Contains(name) || name.StartsWith("._", StringComparison.Ordinal) || name.StartsWith(".dsync-tmp-", StringComparison.Ordinal)) return true;
+        if (BuiltIn.Contains(name) || name.StartsWith("._", StringComparison.Ordinal) || name.StartsWith(".dsync-tmp-", StringComparison.Ordinal) ||
+            name.StartsWith(".Trash-", StringComparison.Ordinal)) return true;   // a volume's trash folders are nobody's data
         foreach (var pattern in Excluded)
         {
             if (pattern.StartsWith('*')) { if (name.EndsWith(pattern[1..], StringComparison.Ordinal)) return true; }
@@ -134,6 +143,49 @@ public sealed class Engine
 
     private sealed record PlanItem(string Src, string Dst, long Size);
 
+    /// <summary>What the source says about a path. Unknown is every answer that is not "it is there" or "no such file": the drive
+    /// went away, an input/output error, no permission. It is never taken for Missing.</summary>
+    internal enum Presence { There, Missing, Unknown }
+
+    internal Presence Ask(string path, out string why)
+    {
+        why = "";
+        if (ProbeSource != null) return ProbeSource(path);
+        try
+        {
+            File.GetAttributes(path);
+            return Presence.There;
+        }
+        catch (FileNotFoundException) { return Presence.Missing; }
+        catch (DirectoryNotFoundException) { return Presence.Missing; }   // a parent that is not there
+        catch (IOException ex) when (!OperatingSystem.IsWindows() && ex.HResult == 20) { return Presence.Missing; }   // ENOTDIR: a file where a folder would be
+        catch (Exception ex)
+        {
+            why = ex.Message;
+            return Presence.Unknown;
+        }
+    }
+
+    /// <summary>Source folders the plan could not read: nothing under them is known to be missing.</summary>
+    private readonly HashSet<string> _unread = new(StringComparer.Ordinal);
+    private bool _rootEmpty;
+    private string _rootMount = "";
+
+    /// <summary>The source folder is still the one the pass read: there, a folder that can be listed, on the same volume (a drive
+    /// that went away leaves nothing at its path, or an empty folder of another volume), and not emptied since.</summary>
+    private bool SourceStillThere(string srcRoot, bool full)
+    {
+        try
+        {
+            if (Ask(srcRoot, out _) != Presence.There || !Directory.Exists(srcRoot)) return false;
+            if (!full) return true;
+            using var entries = Directory.EnumerateFileSystemEntries(srcRoot).GetEnumerator();
+            if (!entries.MoveNext() && !_rootEmpty) return false;
+            return Platform.MountPoint(srcRoot) == _rootMount;
+        }
+        catch { return false; }
+    }
+
     /// <summary>Copies what is new or newer under source/relative into dest/relative: a file the target lacks, or one whose
     /// source is more than 2 s newer. A newer target is never overwritten (counted in TargetNewer). Nothing is deleted.
     /// Not recursive: the files of that folder only, plus its subfolders the target does not have yet (copied whole).</summary>
@@ -166,6 +218,9 @@ public sealed class Engine
         // ── plan ──
         var plan = new List<PlanItem>();
         long planBytes = 0;
+        _unread.Clear();
+        _rootEmpty = true;
+        _rootMount = Mirror ? Platform.MountPoint(srcRoot) : "";
         Walk(srcRoot, dstRoot, "", 1, recursive, stats, plan, ref planBytes);
         stats.PlannedCount = plan.Count;
         stats.PlannedBytes = planBytes;
@@ -174,7 +229,7 @@ public sealed class Engine
         if (stats.Cancelled || DryRun) return stats;
         if (plan.Count == 0)
         {
-            TrashExtras(extras, stats);
+            TrashExtras(extras, srcRoot, dstRoot, relative.Length == 0, stats);
             return stats;
         }
 
@@ -213,16 +268,15 @@ public sealed class Engine
             stats.CopiedPaths.Add(item.Src);
         }
         Progress?.Invoke("", done, planBytes);
-        if (!stats.Cancelled && !noSpace) TrashExtras(extras, stats);
+        if (!stats.Cancelled && !noSpace) TrashExtras(extras, srcRoot, dstRoot, relative.Length == 0, stats);
         return stats;
     }
-
-    private static bool Exists(string path) => Attributes(path) != null || File.Exists(path) || Directory.Exists(path);
 
     /// <summary>Mirror: what the target has under <paramref name="dstDir"/> that the source lacks. A folder the source lacks is one
     /// entry (its files are counted, not listed). One level only when not recursive, as the watcher asks. Excluded names are never counted.</summary>
     private void CollectExtras(string srcDir, string dstDir, string rel, int level, bool recursive, List<string> extras, Stats stats)
     {
+        if (_unread.Contains(srcDir)) return;   // the plan has reported it
         FileSystemInfo[] entries;
         try { entries = new DirectoryInfo(dstDir).GetFileSystemInfos(); }
         catch { return; }
@@ -236,13 +290,20 @@ public sealed class Engine
             try { attributes = entry.Attributes; } catch { continue; }
             var isFolder = (attributes & FileAttributes.Directory) != 0 && (attributes & FileAttributes.ReparsePoint) == 0;
             var entryRel = rel.Length > 0 ? rel + "/" + name : name;
-            if (Exists(Path.Combine(srcDir, name)))
+            var presence = Ask(Path.Combine(srcDir, name), out var why);
+            if (presence == Presence.There)
             {
                 if (isFolder && (recursive || level > 1) && Directory.Exists(Path.Combine(srcDir, name)))
                     CollectExtras(Path.Combine(srcDir, name), entry.FullName, entryRel, level + 1, recursive, extras, stats);
                 continue;
             }
-            extras.Add(entry.FullName);
+            if (presence == Presence.Unknown)
+            {
+                // The source could not be asked: whether it has this is unknown, so the copy stays.
+                if (stats.Errors.Count < 200) stats.Errors.Add(Loc.F("%@ — %@: копия оставлена как есть", Loc.Abbreviate(Path.Combine(srcDir, name)), why));
+                continue;
+            }
+            extras.Add(entryRel);
             if (stats.ExtraPaths.Count < 200) stats.ExtraPaths.Add(isFolder ? entryRel + "/" : entryRel);
             if (isFolder) CountFiles(new DirectoryInfo(entry.FullName), stats);
             else
@@ -270,11 +331,35 @@ public sealed class Engine
         }
     }
 
-    private void TrashExtras(List<string> extras, Stats stats)
+    private void TrashExtras(List<string> extras, string srcRoot, string dstRoot, bool whole, Stats stats)
     {
-        foreach (var path in extras)
+        if (extras.Count == 0) return;
+        if (!SourceStillThere(srcRoot, full: true))
+        {
+            stats.Errors.Add(Loc.F("%@ — папка недоступна: зеркало ничего не убрало в корзину", Loc.Abbreviate(srcRoot)));
+            return;
+        }
+        // Most of the copy going at once, or all of it because the source is empty, is what a lost source looks like.
+        var had = stats.Unchanged + stats.ReplacedCount + stats.ExtraCount;
+        if (!AllowMassTrash && ((stats.ExtraCount >= 50 && stats.ExtraCount * 2 > had) || (whole && _rootEmpty)))
+        {
+            stats.ExtrasHeld = true;
+            return;
+        }
+        foreach (var rel in extras)
         {
             if (Cancelled()) { stats.Cancelled = true; return; }
+            var path = Path.Combine(dstRoot, rel.Replace('/', Path.DirectorySeparatorChar));
+            // Asked once more, now: only what the source still answers "no such file" for goes.
+            var from = Path.Combine(srcRoot, rel.Replace('/', Path.DirectorySeparatorChar));
+            var presence = Ask(from, out var why);
+            if (presence == Presence.Unknown) stats.Errors.Add(Loc.F("%@ — %@: копия оставлена как есть", Loc.Abbreviate(from), why));
+            if (presence != Presence.Missing) continue;
+            if (!SourceStillThere(srcRoot, full: false))
+            {
+                stats.Errors.Add(Loc.F("%@ — папка недоступна: зеркало ничего не убрало в корзину", Loc.Abbreviate(srcRoot)));
+                return;
+            }
             try { stats.TrashedPaths.Add(Trash.Send(path)); }
             catch (Exception ex) { stats.Errors.Add(Err(path, ex.Message)); }
         }
@@ -287,8 +372,11 @@ public sealed class Engine
         catch (Exception ex)
         {
             stats.Errors.Add(Err(srcDir, ex.Message));
+            // What is under a folder that cannot be read is unknown, not missing: the mirror leaves its copy alone.
+            _unread.Add(srcDir);
             return;
         }
+        if (level == 1 && entries.Length > 0) _rootEmpty = false;
         Array.Sort(entries, (x, y) => string.CompareOrdinal(x.Name, y.Name));
         foreach (var entry in entries)
         {
